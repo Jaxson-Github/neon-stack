@@ -349,7 +349,7 @@ $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') s
 $('hudBest').textContent = best;
 
 /* expose for tests */
-window.__NS = { get state() { return state; }, get score() { return score; }, S, start, drop };
+window.__NS = { get state() { return state; }, get score() { return score; }, get mover() { return mover; }, get blocks() { return blocks; }, S, start, drop };
 </script>
 </body>
 </html>
