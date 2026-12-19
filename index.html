@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Neon Stack — one-tap arcade</title>
+<meta name="description" content="Neon Stack: a juicy one-tap stacking arcade game. How high can you stack? Free to play in your browser.">
+<meta property="og:title" content="Neon Stack — one-tap arcade">
+<meta property="og:description" content="Stack the blocks. Perfect drops build combos. One-tap, instantly playable.">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; background:#07070f; overflow:hidden;
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif; touch-action:manipulation; }
+  #wrap { position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+  canvas { display:block; background:transparent; }
+  .ui { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; color:#fff; text-align:center; pointer-events:none; }
+  .ui.hidden { display:none; }
+  h1 { font-size:clamp(34px,8vw,64px); letter-spacing:4px; font-weight:800;
+    background:linear-gradient(90deg,#0ff,#f0f); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 30px rgba(0,255,255,.25); margin-bottom:8px; }
+  .sub { color:#9ad; font-size:clamp(13px,3vw,17px); margin-bottom:26px; letter-spacing:1px; }
+  .btn { pointer-events:auto; cursor:pointer; border:2px solid #0ff; color:#0ff; background:rgba(0,255,255,.06);
+    padding:13px 44px; font-size:18px; letter-spacing:3px; border-radius:999px; font-weight:700;
+    box-shadow:0 0 18px rgba(0,255,255,.35), inset 0 0 12px rgba(0,255,255,.12); transition:transform .08s; }
+  .btn:active { transform:scale(.95); }
+  .btn.alt { border-color:#f0f; color:#f6f; box-shadow:0 0 18px rgba(255,0,255,.3); margin-top:12px; }
+  .score-big { font-size:clamp(44px,10vw,80px); font-weight:800; color:#0ff; text-shadow:0 0 24px rgba(0,255,255,.6); }
+  .best { color:#f6f; font-size:16px; margin:10px 0 24px; letter-spacing:2px; }
+  .newbest { color:#ff0; font-size:20px; letter-spacing:3px; margin-bottom:10px; text-shadow:0 0 14px rgba(255,255,0,.7); }
+  .hud { position:absolute; top:14px; left:0; right:0; display:flex; justify-content:center; gap:28px;
+    color:#8ff; font-size:15px; letter-spacing:2px; pointer-events:none; }
+  .hud b { color:#fff; }
+  .hint { position:absolute; bottom:18px; width:100%; text-align:center; color:#568; font-size:13px; letter-spacing:1px; }
+  #support { position:absolute; top:12px; right:14px; pointer-events:auto; cursor:pointer; z-index:5;
+    color:#f6f; font-size:13px; letter-spacing:1px; text-decoration:none; border:1px solid #f0f;
+    border-radius:999px; padding:6px 14px; background:rgba(255,0,255,.07); }
+  #support:hover { background:rgba(255,0,255,.18); }
+  #modal { position:absolute; inset:0; background:rgba(4,4,12,.88); display:flex; align-items:center;
+    justify-content:center; z-index:10; }
+  #modal.hidden { display:none; }
+  .card { border:1px solid #0ff; border-radius:16px; padding:30px 34px; max-width:340px; color:#cde;
+    background:#0a0a18; box-shadow:0 0 40px rgba(0,255,255,.2); }
+  .card h2 { color:#0ff; letter-spacing:2px; margin-bottom:12px; font-size:20px; }
+  .card p { font-size:14px; line-height:1.6; margin-bottom:18px; }
+  .card a.buy { display:block; text-align:center; text-decoration:none; background:linear-gradient(90deg,#0ff,#8f6);
+    color:#023; font-weight:800; padding:11px; border-radius:999px; margin-bottom:10px; letter-spacing:1px; }
+  .card a.donate { display:block; text-align:center; text-decoration:none; border:1px solid #f0f; color:#f8f;
+    padding:10px; border-radius:999px; margin-bottom:14px; font-size:14px; }
+  .card .close { cursor:pointer; color:#789; font-size:13px; text-align:center; letter-spacing:1px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="hud" style="display:none">
+    <span>SCORE <b id="hudScore">0</b></span>
+    <span>BEST <b id="hudBest">0</b></span>
+    <span>COMBO <b id="hudCombo">x1</b></span>
+  </div>
+  <div class="ui" id="menu">
+    <h1>NEON STACK</h1>
+    <div class="sub">one tap · stack high · chase the perfect</div>
+    <div class="btn" id="playBtn">PLAY</div>
+    <div class="hint">TAP / CLICK / SPACE to drop the block</div>
+  </div>
+  <div class="ui hidden" id="over">
+    <div class="newbest hidden" id="newBest">★ NEW BEST ★</div>
+    <div class="score-big" id="finalScore">0</div>
+    <div class="best">BEST <span id="finalBest">0</span></div>
+    <div class="btn" id="againBtn">AGAIN</div>
+    <div class="btn alt" id="menuBtn">MENU</div>
+  </div>
+  <a id="support" href="#" >♥ Support / Unlock Full</a>
+  <div id="modal" class="hidden">
+    <div class="card">
+      <h2>SUPPORT NEON STACK</h2>
+      <p>Enjoying the game? This is the free browser build.
+        Support the dev or grab the full version (extra skins + daily challenge) —
+        links below go live as soon as the store is connected.</p>
+      <a class="buy" id="buyLink" href="#" target="_blank" rel="noopener">★ Buy Full Version</a>
+      <a class="donate" id="donateLink" href="#" target="_blank" rel="noopener">☕ Donate a coffee</a>
+      <div class="close" id="closeModal">close</div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============ Neon Stack — one-tap stacking arcade ============ */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ---------- audio (WebAudio, no assets) ---------- */
+let AC = null;
+function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return AC; }
+function beep(freq, dur, type, vol) {
+  const ac = audio(); if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol || 0.15, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur);
+}
+function sfx(kind) {
+  if (kind === 'drop') { beep(180, 0.12, 'square', 0.12); }
+  else if (kind === 'perfect') { beep(660, 0.1, 'sine', 0.18); setTimeout(() => beep(990, 0.14, 'sine', 0.16), 70); }
+  else if (kind === 'over') { beep(220, 0.25, 'sawtooth', 0.14); setTimeout(() => beep(140, 0.4, 'sawtooth', 0.12), 150); }
+  else if (kind === 'start') { beep(440, 0.09, 'sine', 0.14); setTimeout(() => beep(660, 0.12, 'sine', 0.14), 90); }
+}
+
+/* ---------- game state ---------- */
+const S = { MENU: 0, PLAY: 1, OVER: 2 };
+let state = S.MENU;
+let blocks = [];        // settled blocks {x,w,y,hue}
+let mover = null;       // moving block {x,w,y,dir,hue,speed}
+let particles = [];
+let score = 0, combo = 1, best = 0;
+let camY = 0, camTarget = 0;
+let shake = 0;
+const BH = 26;          // block height
+const BASE_W = 260;     // starting width
+
+try { best = parseInt(localStorage.getItem('neonstack_best') || '0', 10) || 0; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+function hueFor(i) { return (200 + i * 9) % 360; }
+
+function reset() {
+  blocks = []; particles = [];
+  score = 0; combo = 1; camY = 0; camTarget = 0; shake = 0;
+  const w0 = Math.min(BASE_W, W * 0.6);
+  blocks.push({ x: W / 2 - w0 / 2, w: w0, y: baseY(), hue: hueFor(0) });
+  spawnMover();
+  $('hudScore').textContent = '0';
+  $('hudBest').textContent = best;
+  $('hudCombo').textContent = 'x1';
+}
+function baseY() { return H - 60; }
+function stackTop() { return blocks[blocks.length - 1].y; }
+function spawnMover() {
+  const top = blocks[blocks.length - 1];
+  const speed = Math.min(3 + score * 0.35, 11);
+  const fromLeft = Math.random() < 0.5;
+  mover = {
+    x: fromLeft ? -top.w : W,
+    w: top.w,
+    y: top.y - BH,
+    dir: fromLeft ? 1 : -1,
+    hue: hueFor(blocks.length),
+    speed
+  };
+}
+function start() {
+  reset();
+  state = S.PLAY;
+  show('menu', false); show('over', false);
+  $('hud').style.display = 'flex';
+  sfx('start');
+}
+function gameOver() {
+  state = S.OVER;
+  sfx('over');
+  shake = 14;
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem('neonstack_best', String(best)); } catch (e) {}
+    show('newBest', true);
+  } else show('newBest', false);
+  $('finalScore').textContent = score;
+  $('finalBest').textContent = best;
+  $('hud').style.display = 'none';
+  setTimeout(() => show('over', true), 450);
+}
+function drop() {
+  if (state !== S.PLAY || !mover) return;
+  const top = blocks[blocks.length - 1];
+  const m = mover;
+  const overlapL = Math.max(m.x, top.x);
+  const overlapR = Math.min(m.x + m.w, top.x + top.w);
+  const overlap = overlapR - overlapL;
+  if (overlap <= 0) {
+    // missed entirely -> block falls
+    particles = particles.concat(burst(m.x + m.w / 2, m.y + BH / 2, m.hue, 26));
+    mover = null;
+    gameOver();
+    return;
+  }
+  const isPerfect = Math.abs(overlap - m.w) < 6;
+  let nx, nw;
+  if (isPerfect) {
+    nx = top.x; nw = top.w; // perfect: keep width, build combo
+    combo = Math.min(combo + 1, 9);
+    score += combo;        // bonus scales with combo
+    sfx('perfect');
+    particles = particles.concat(burst(nx + nw / 2, m.y, 120, 30));
+  } else {
+    nx = overlapL; nw = overlap;
+    combo = 1;
+    score += 1;
+    sfx('drop');
+    // sliced-off piece falls
+    const cutLeft = m.x < top.x, cutRight = (m.x + m.w) > (top.x + top.w);
+    if (cutLeft) particles = particles.concat(burst(m.x + 4, m.y + BH / 2, m.hue, 12));
+    if (cutRight) particles = particles.concat(burst(m.x + m.w - 4, m.y + BH / 2, m.hue, 12));
+  }
+  blocks.push({ x: nx, w: nw, y: m.y, hue: m.hue });
+  mover = null;
+
+  // camera follows the stack top
+  const stackH = blocks.length * BH;
+  camTarget = Math.max(0, stackH - (H - 160));
+
+  if (nw < 8) { gameOver(); return; } // too thin to continue
+  spawnMover();
+  $('hudScore').textContent = score;
+  $('hudCombo').textContent = 'x' + combo;
+  if (score > best) $('hudBest').textContent = score;
+}
+
+function burst(x, y, hue, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 4;
+    out.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.5, life: 1, hue });
+  }
+  return out;
+}
+
+/* ---------- update / draw ---------- */
+function update() {
+  if (state === S.PLAY && mover) {
+    mover.x += mover.dir * mover.speed;
+    const top = blocks[blocks.length - 1];
+    if (mover.dir > 0 && mover.x + mover.w > W) { mover.dir = -1; }
+    if (mover.dir < 0 && mover.x < 0) { mover.dir = 1; }
+  }
+  camY += (camTarget - camY) * 0.08;
+  shake *= 0.86;
+  for (const p of particles) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.02;
+  }
+  particles = particles.filter(p => p.life > 0);
+}
+
+function drawBlock(b, alpha) {
+  const y = b.y - camY;
+  ctx.save();
+  ctx.globalAlpha = alpha == null ? 1 : alpha;
+  const g = ctx.createLinearGradient(b.x, y, b.x + b.w, y);
+  g.addColorStop(0, 'hsl(' + b.hue + ',90%,55%)');
+  g.addColorStop(1, 'hsl(' + ((b.hue + 40) % 360) + ',90%,60%)');
+  ctx.fillStyle = g;
+  ctx.shadowColor = 'hsl(' + b.hue + ',100%,60%)';
+  ctx.shadowBlur = 14;
+  ctx.fillRect(b.x, y, b.w, BH - 2);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.28)';
+  ctx.fillRect(b.x, y, b.w, 3);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (shake > 0.5) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+  // background grid
+  ctx.strokeStyle = 'rgba(0,255,255,.05)';
+  ctx.lineWidth = 1;
+  const gs = 46, oy = (-camY * 0.3) % gs;
+  for (let x = 0; x < W; x += gs) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = oy; y < H; y += gs) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  // blocks
+  const startIdx = Math.max(0, blocks.length - 30);
+  for (let i = startIdx; i < blocks.length; i++) drawBlock(blocks[i]);
+  if (mover) drawBlock(mover);
+
+  // particles
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(p.life, 0);
+    ctx.fillStyle = 'hsl(' + p.hue + ',100%,65%)';
+    ctx.fillRect(p.x - 2, p.y - camY - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+function tap(e) {
+  audio(); // unlock on first gesture
+  if (state === S.PLAY) { drop(); }
+  if (e && e.target && (e.target.id === 'playBtn' || e.target.id === 'againBtn' || e.target.id === 'support'
+    || e.target.closest('.card') || e.target.id === 'closeModal')) return;
+}
+window.addEventListener('pointerdown', e => {
+  if (e.target.closest('#support') || e.target.closest('.card') || e.target.id === 'closeModal') return;
+  tap(e);
+});
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    if (state === S.MENU) start();
+    else if (state === S.OVER && !$('over').classList.contains('hidden')) start();
+    else drop();
+    e.preventDefault();
+  }
+});
+$('playBtn').addEventListener('click', e => { e.stopPropagation(); start(); });
+$('againBtn').addEventListener('click', e => { e.stopPropagation(); start(); });
+$('menuBtn').addEventListener('click', e => {
+  e.stopPropagation(); state = S.MENU; show('over', false); show('menu', true);
+});
+
+/* ---------- monetization hooks ---------- */
+// STORE_CONFIG: fill in real URLs once store/donation accounts exist.
+const STORE_CONFIG = {
+  buy: '',     // e.g. itch.io / Steam page URL
+  donate: ''   // e.g. Ko-fi / Buy Me a Coffee URL
+};
+function refreshStoreLinks() {
+  const buy = $('buyLink'), don = $('donateLink');
+  if (STORE_CONFIG.buy) { buy.href = STORE_CONFIG.buy; buy.textContent = '★ Buy Full Version'; }
+  else { buy.href = '#'; buy.textContent = '★ Full version — coming soon'; }
+  if (STORE_CONFIG.donate) { don.href = STORE_CONFIG.donate; don.textContent = '☕ Donate'; }
+  else { don.href = '#'; don.textContent = '☕ Donate — coming soon'; }
+}
+refreshStoreLinks();
+$('support').addEventListener('click', e => { e.stopPropagation(); show('modal', true); });
+$('closeModal').addEventListener('click', e => { e.stopPropagation(); show('modal', false); });
+$('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') show('modal', false); });
+
+$('hudBest').textContent = best;
+
+/* expose for tests */
+window.__NS = { get state() { return state; }, get score() { return score; }, S, start, drop };
+</script>
+</body>
+</html>
