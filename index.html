@@ -80,6 +80,11 @@
         links below go live as soon as the store is connected.</p>
       <a class="buy" id="buyLink" href="#" target="_blank" rel="noopener">★ Buy Full Version</a>
       <a class="donate" id="donateLink" href="#" target="_blank" rel="noopener">☕ Donate a coffee</a>
+      <div id="btcBox" style="display:none;margin-bottom:14px">
+        <div style="color:#f7931a;font-weight:800;letter-spacing:1px;margin-bottom:6px">₿ Donate BTC</div>
+        <div id="btcAddr" style="font-size:12px;word-break:break-all;background:#020208;border:1px solid #333;border-radius:8px;padding:8px;color:#8fc"></div>
+        <div class="close" id="copyBtc" style="margin-top:6px">📋 copy address</div>
+      </div>
       <div class="close" id="closeModal">close</div>
     </div>
   </div>
@@ -332,14 +337,25 @@ $('menuBtn').addEventListener('click', e => {
 // STORE_CONFIG: fill in real URLs once store/donation accounts exist.
 const STORE_CONFIG = {
   buy: '',     // e.g. itch.io / Steam page URL
-  donate: ''   // e.g. Ko-fi / Buy Me a Coffee URL
+  donate: '',  // e.g. Ko-fi / Buy Me a Coffee URL
+  btc: '1Mgck4bugGANDaa7i1GeMjJnSj9q2zADmD' // live BTC donation address (self-hosted wallet)
 };
 function refreshStoreLinks() {
   const buy = $('buyLink'), don = $('donateLink');
   if (STORE_CONFIG.buy) { buy.href = STORE_CONFIG.buy; buy.textContent = '★ Buy Full Version'; }
   else { buy.href = '#'; buy.textContent = '★ Full version — coming soon'; }
   if (STORE_CONFIG.donate) { don.href = STORE_CONFIG.donate; don.textContent = '☕ Donate'; }
-  else { don.href = '#'; don.textContent = '☕ Donate — coming soon'; }
+  else { don.href = '#'; don.textContent = '☕ Ko-fi — coming soon'; }
+  if (STORE_CONFIG.btc) {
+    $('btcBox').style.display = 'block';
+    $('btcAddr').textContent = STORE_CONFIG.btc;
+    $('copyBtc').onclick = e => {
+      e.stopPropagation();
+      const done = () => { $('copyBtc').textContent = '✔ copied!'; setTimeout(() => $('copyBtc').textContent = '📋 copy address', 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(STORE_CONFIG.btc).then(done, done);
+      else done();
+    };
+  }
 }
 refreshStoreLinks();
 $('support').addEventListener('click', e => { e.stopPropagation(); show('modal', true); });
